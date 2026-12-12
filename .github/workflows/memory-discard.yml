@@ -1,0 +1,27 @@
+name: memory-discard
+
+on:
+  push:
+    branches: [ci/memory-discard]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        submodules: true
+    - uses: ./.github/actions/install-rust
+    - run: rustup target add wasm32-wasip1 wasm32-unknown-unknown wasm32-wasip2
+    - if: runner.os == 'Linux'
+      run: uname -a && grep -o -w -m1 pku /proc/cpuinfo || echo "no pku"
+    - name: Unit tests (copy-on-write slot)
+      run: 'cargo test -p wasmtime --lib -- cow::'
+    - name: Integration tests (memory, pooling allocator, memory creator)
+      run: 'cargo test --test all -- memory:: pooling_allocator:: memory_creator::'
